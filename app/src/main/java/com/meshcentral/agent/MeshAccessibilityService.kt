@@ -983,8 +983,12 @@ class MeshAccessibilityService : AccessibilityService(), RemoteDesktopProvider {
     }
 
     private fun moveFocusOrCursor(keyCode: Int, direction: Int, delta: Int, line: Boolean): Boolean {
-        if (focusedEditable() != null) {
-            return (!shiftHeld && editorKey(keyCode)) || if (line) moveFocusedCursorLine(delta) else moveFocusedCursor(delta)
+        val editor = focusedEditable()
+        if (editor != null) {
+            // Up/down in a single-line field have no line to move to: leave the field instead.
+            if (line && !shiftHeld && !editor.isMultiLine && moveNavigationFocus(direction)) return true
+            return (!shiftHeld && editorKey(keyCode)) ||
+                    (if (line) moveFocusedCursorLine(delta) else moveFocusedCursor(delta))
         }
         return moveNavigationFocus(direction)
     }
