@@ -109,7 +109,7 @@ object AgentController : AgentHost {
     private var displayedConsentId: String? = null
     private var screenWakeLock: PowerManager.WakeLock? = null
     @Volatile private var screenAwakeUntilUptimeMs = 0L
-    private val MAX_PROJECTION_RETRIES = 12
+    private val MAX_PROJECTION_RETRIES = 40
 
     val enterpriseEnforced: Boolean
         get() = BuildConfig.ENTERPRISE_ENFORCED
@@ -335,13 +335,17 @@ object AgentController : AgentHost {
         keepScreenAwake()
         if (isRemoteDesktopRunning()) return
         val accessibility = MeshAccessibilityService.instance
+        val a11yEnabled = isAccessibilityServiceEnabled()
         if (accessibility != null) {
-            cancelProjectionRetry()
-            if (accessibility.startDesktop()) return
-        } else if (isAccessibilityServiceEnabled() && waitForAccessibilityProjection()) {
-            // Unattended access is granted but the accessibility service has not rebound yet (common
-            // right after an app update). Wait for it to connect instead of reporting setup as missing.
-            return
+            if (accessibility.startDesktop()) {
+                cancelProjectionRetry()
+                return
+            }
+            Log.w(TAG, "startDesktop() returned false (sdk=${Build.VERSION.SDK_INT})")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && waitForAccessibilityProjection()) return
+        } else if (a11yEnabled) {
+            if (waitForAccessibilityProjection()) return
+            Log.w(TAG, "Accessibility enabled in settings but service is not bound")
         }
         cancelProjectionRetry()
 
@@ -358,6 +362,13 @@ object AgentController : AgentHost {
                 // and make legacy capture an explicit opt-in choice.
                 mainActivity.promptScreenShareChoice(tunnel.consentId)
             }
+            return
+        }
+
+        if (a11yEnabled) {
+            // Habilitado en ajustes, pero Android aún no lo ha enlazado: no pedir que lo active.
+            sendDesktopMessage("Accessibility service is enabled but not running yet. Waiting for Android to start it.", timeoutSeconds = null)
+            Log.w(TAG, "Giving up waiting for accessibility binding; will retry on next trigger")
             return
         }
 
@@ -616,7 +627,8 @@ object AgentController : AgentHost {
             startProjection()
         }
         projectionRetryRunnable = runnable
-        mainHandler.postDelayed(runnable, 500)
+        val delay = if (projectionRetryCount <= 12) 500L else 2_000L
+        mainHandler.postDelayed(runnable, delay)
         return true
     }
 
