@@ -17,8 +17,12 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
+import android.os.Handler
+import android.os.Looper
+import android.widget.Toast
 
 class AgentForegroundService : Service() {
+    private var sessionToastShown = false
     override fun onCreate() {
         super.onCreate()
         AgentController.attachService(this)
@@ -87,6 +91,7 @@ class AgentForegroundService : Service() {
         val manager = NotificationManagerCompat.from(this)
         val users = if (g_sessionNotification) AgentController.activeSessionUsers() else emptyList()
         if (users.isEmpty()) {
+            sessionToastShown = false
             try {
                 manager.cancel(SESSION_NOTIFICATION_ID)
             } catch (_: SecurityException) {
@@ -98,6 +103,12 @@ class AgentForegroundService : Service() {
             getString(R.string.session_connected_one, users[0])
         } else {
             getString(R.string.session_connected_many, users.size)
+        }
+        if (!sessionToastShown) {
+            sessionToastShown = true
+            Handler(Looper.getMainLooper()).post {
+                Toast.makeText(applicationContext, text, Toast.LENGTH_LONG).show()
+            }
         }
         val notification = NotificationCompat.Builder(this, SESSION_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_cloud)
