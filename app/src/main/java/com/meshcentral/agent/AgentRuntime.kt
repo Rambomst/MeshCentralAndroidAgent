@@ -755,6 +755,7 @@ object AgentController : AgentHost {
         }
     }
 
+    @Suppress("DEPRECATION")
     override fun launchIntentSenderForResult(
         intentSender: IntentSender,
         requestCode: Int,
