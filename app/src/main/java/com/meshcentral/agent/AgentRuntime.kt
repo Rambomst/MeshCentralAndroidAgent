@@ -334,18 +334,21 @@ object AgentController : AgentHost {
         if (!hasAuthorizedDesktopTunnel()) return
         keepScreenAwake()
         if (isRemoteDesktopRunning()) return
+        val accessibilityCapture = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
         val accessibility = MeshAccessibilityService.instance
         val a11yEnabled = isAccessibilityServiceEnabled()
-        if (accessibility != null) {
-            if (accessibility.startDesktop()) {
-                cancelProjectionRetry()
-                return
+        if (accessibilityCapture) {
+            if (accessibility != null) {
+                if (accessibility.startDesktop()) {
+                    cancelProjectionRetry()
+                    return
+                }
+                Log.w(TAG, "startDesktop() returned false (sdk=${Build.VERSION.SDK_INT})")
+                if (waitForAccessibilityProjection()) return
+            } else if (a11yEnabled) {
+                if (waitForAccessibilityProjection()) return
+                Log.w(TAG, "Accessibility enabled in settings but service is not bound")
             }
-            Log.w(TAG, "startDesktop() returned false (sdk=${Build.VERSION.SDK_INT})")
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && waitForAccessibilityProjection()) return
-        } else if (a11yEnabled) {
-            if (waitForAccessibilityProjection()) return
-            Log.w(TAG, "Accessibility enabled in settings but service is not bound")
         }
         cancelProjectionRetry()
 
@@ -353,15 +356,12 @@ object AgentController : AgentHost {
         val tunnel = authorizedDesktopTunnel() ?: return
         val mainActivity = activity
         if (mainActivity?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) == true) {
-            if (isAccessibilityServiceEnabled()) {
-                // Accessibility is granted but not currently usable (e.g. pre-Android 11, or it
-                // failed to bind); legacy screen capture is the only remaining option.
+            if (isAccessibilityServiceEnabled() || !accessibilityCapture) {
                 mainActivity.startMediaProjectionPrompt(tunnel.consentId)
             } else {
-                // Don't auto-pop Android's screen-capture consent. Offer Accessibility setup first
-                // and make legacy capture an explicit opt-in choice.
                 mainActivity.promptScreenShareChoice(tunnel.consentId)
             }
+            return
             return
         }
 
