@@ -362,6 +362,13 @@ object AgentController : AgentHost {
                 mainActivity.promptScreenShareChoice(tunnel.consentId)
             }
             return
+        }
+        if (!accessibilityCapture && Settings.canDrawOverlays(appContext)) {
+            val launch = Intent(appContext, ProjectionTrampolineActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+                putExtra("startProjectionFor", tunnel.consentId)
+            }
+            appContext.startActivity(launch)
             return
         }
 
