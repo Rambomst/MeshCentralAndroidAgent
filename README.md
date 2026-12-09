@@ -36,6 +36,55 @@ Install MeshAgent for Android from [Google Play](https://play.google.com/store/a
 Or download the APK or AAB from the
 [latest release](https://github.com/Ylianst/MeshCentralAndroidAgent/releases/latest).
 
+## Android TV (API 29) modified build
+
+This fork is a modified build of the upstream agent. It was tested on an
+Android TV running Android 10 (API 29), where two behaviors of the upstream
+app do not work:
+
+- Accessibility screenshots (`takeScreenshot`) need Android 11 (API 30), so
+  they cannot capture the screen on API 29. Screen capture falls back to
+  MediaProjection, while the accessibility service still provides remote input.
+- Some Android TV firmwares do not show the system screen-capture consent
+  dialog ("Start now"), and some have no Accessibility settings screen, so
+  the in-app shortcut to it does nothing.
+
+### One-time ADB setup
+
+USB or network debugging must be enabled on the TV. Replace `TV_IP` with the
+TV's address. The commands below were run against `com.meshcentral.agent2`.
+
+```bash
+# Pre-grant screen capture so the consent dialog is not needed
+adb -s TV_IP shell appops set com.meshcentral.agent2 PROJECT_MEDIA allow
+adb -s TV_IP shell am force-stop com.meshcentral.agent2
+
+# Enable the accessibility service without the Settings screen.
+# This REPLACES the whole list: include every service already enabled.
+adb -s TV_IP shell settings get secure enabled_accessibility_services
+adb -s TV_IP shell settings put secure enabled_accessibility_services \
+  "<existing services>:com.meshcentral.agent2/com.meshcentral.agent.MeshAccessibilityService"
+adb -s TV_IP shell settings put secure accessibility_enabled 1
+```
+
+To revert the screen-capture grant:
+
+```bash
+adb -s TV_IP shell appops set com.meshcentral.agent2 PROJECT_MEDIA default
+```
+
+The `PROJECT_MEDIA` grant is an unofficial technique and may not be honored by
+every firmware. If the system blocks the install because of Play Protect, turn
+it off for ADB installs on the TV first.
+
+### Notes
+
+- On devices below Android 11 the app skips the wait for accessibility capture
+  and goes straight to MediaProjection.
+- Diagnose a service that is enabled but not bound with
+  `adb shell dumpsys accessibility`.
+- This is an unofficial build and is not affiliated with the upstream project.
+
 ## Requirements
 
 - Android 6.0 (API 23) or later.
