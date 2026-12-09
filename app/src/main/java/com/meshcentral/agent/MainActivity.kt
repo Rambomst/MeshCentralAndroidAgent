@@ -31,7 +31,7 @@ import androidx.core.content.ContextCompat
 import com.google.firebase.messaging.FirebaseMessaging
 import java.security.PrivateKey
 import java.security.cert.X509Certificate
-
+import androidx.core.app.NotificationCompat
 
 // You can hardcode a server connection string into this application by setting this string.
 // Make sure to replace all $ with \$ if your link string contains the $ character
@@ -555,7 +555,7 @@ class MainActivity : AppCompatActivity() {
                 //.setLargeIcon(BitmapFactory.decodeResource(resources, R.mipmap.ic_launcher))
                 .setContentIntent(pendingIntent)
         } else {
-            builder = Notification.Builder(this)
+            val builder = NotificationCompat.Builder(this, getString(R.string.default_notification_channel_id))
                 .setSmallIcon(R.drawable.ic_message)
                 .setContentTitle(title)
                 .setContentText(body)
