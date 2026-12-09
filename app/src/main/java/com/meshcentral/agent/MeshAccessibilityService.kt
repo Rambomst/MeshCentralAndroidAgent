@@ -102,6 +102,14 @@ class MeshAccessibilityService : AccessibilityService(), RemoteDesktopProvider {
     override val height: Int
         get() = if (lastHeight > 0) lastHeight else resources.displayMetrics.heightPixels
 
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        AgentController.init(applicationContext)
+        instance = this
+        AgentController.refreshInfo()
+        AgentController.startProjection()
+    }
+
     override fun onDestroy() {
         if (instance === this) instance = null
         stopDesktop()
