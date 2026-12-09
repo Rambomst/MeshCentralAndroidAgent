@@ -59,6 +59,12 @@ TV's address. The commands below were run against `com.meshcentral.agent2`.
 adb -s TV_IP shell appops set com.meshcentral.agent2 PROJECT_MEDIA allow
 adb -s TV_IP shell am force-stop com.meshcentral.agent2
 
+# Allow the app to open its capture screen from the background (API < 30)
+adb -s TV_IP shell appops set com.meshcentral.agent2 SYSTEM_ALERT_WINDOW allow
+
+# Keep the agent connected while the TV is idle
+adb -s TV_IP shell dumpsys deviceidle whitelist +com.meshcentral.agent2
+
 # Enable the accessibility service without the Settings screen.
 # This REPLACES the whole list: include every service already enabled.
 adb -s TV_IP shell settings get secure enabled_accessibility_services
@@ -67,10 +73,12 @@ adb -s TV_IP shell settings put secure enabled_accessibility_services \
 adb -s TV_IP shell settings put secure accessibility_enabled 1
 ```
 
-To revert the screen-capture grant:
+To revert the grants:
 
 ```bash
 adb -s TV_IP shell appops set com.meshcentral.agent2 PROJECT_MEDIA default
+adb -s TV_IP shell appops set com.meshcentral.agent2 SYSTEM_ALERT_WINDOW default
+adb -s TV_IP shell dumpsys deviceidle whitelist -com.meshcentral.agent2
 ```
 
 The `PROJECT_MEDIA` grant is an unofficial technique and may not be honored by
@@ -84,6 +92,12 @@ it off for ADB installs on the TV first.
 - Diagnose a service that is enabled but not bound with
   `adb shell dumpsys accessibility`.
 - This is an unofficial build and is not affiliated with the upstream project.
+- On devices below Android 11, when a remote desktop session starts while the 
+  app is in the background, the agent opens a transparent screen to request
+  capture. This needs the `SYSTEM_ALERT_WINDOW` grant above; with
+  `PROJECT_MEDIA` also granted, no dialog is shown.
+- Many Android TV firmwares do not display notifications on screen, so the agent
+  also shows a short on-screen message when a remote session starts.
 
 ## Requirements
 
