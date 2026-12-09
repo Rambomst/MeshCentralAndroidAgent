@@ -32,6 +32,7 @@ import com.google.firebase.messaging.FirebaseMessaging
 import java.security.PrivateKey
 import java.security.cert.X509Certificate
 import androidx.core.app.NotificationCompat
+import android.content.ActivityNotFoundException
 
 // You can hardcode a server connection string into this application by setting this string.
 // Make sure to replace all $ with \$ if your link string contains the $ character
@@ -614,7 +615,16 @@ class MainActivity : AppCompatActivity() {
         if (AgentController.isRemoteDesktopRunning() || (meshAgent == null) || (meshAgent!!.state != 3)) return
         val mProjectionManager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         projectionRequestId = id
-        screenCaptureLauncher.launch(mProjectionManager.createScreenCaptureIntent())
+        try {
+            screenCaptureLauncher.launch(mProjectionManager.createScreenCaptureIntent())
+        } catch (ex: ActivityNotFoundException) {
+            projectionRequestId = null
+            AgentController.sendDesktopMessage(
+                "This device has no screen-capture consent dialog. Use ADB appops or Android 11+ accessibility capture.",
+                timeoutSeconds = null
+            )
+            AgentController.cancelDesktopSession(id)
+        }
     }
 
     fun promptScreenShareChoice(id: String) {
@@ -706,4 +716,20 @@ class MainActivity : AppCompatActivity() {
         const val REQUEST_ALL_PERMISSIONS = 1
         const val REQUEST_LOCAL_NETWORK_PERMISSION = 2
     }
+
+    private fun openAccessibilitySettings() {
+        val intents = listOf(
+            Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
+            Intent(Settings.ACTION_SETTINGS)
+        )
+        for (i in intents) {
+            try {
+                startActivity(i)
+                return
+            } catch (_: ActivityNotFoundException) {
+            }
+        }
+        showToastMessage("Open Settings > Device Preferences > Accessibility")
+    }
+
 }
